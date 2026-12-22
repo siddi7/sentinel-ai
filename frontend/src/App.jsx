@@ -1,7 +1,26 @@
 import { useState, useRef, useEffect } from "react";
 import WavesurferPlayer from "@wavesurfer/react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion as Motion, AnimatePresence } from "framer-motion";
 import { ShieldCheck, ShieldAlert, Mic, Upload, Activity, Info, ChevronRight, Lock, Server, FileText, Zap, BarChart3, Wifi } from "lucide-react";
+
+function HighlightedTranscript({ text = "", phrases }) {
+  const searchTerms = Array.isArray(phrases)
+    ? phrases.filter((phrase) => typeof phrase === "string" && phrase.trim())
+    : [];
+  if (!searchTerms.length) return <p className="text-slate-600 leading-relaxed">{text}</p>;
+
+  const escaped = searchTerms.map((phrase) => phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const parts = text.split(new RegExp(`(${escaped.join("|")})`, "gi"));
+  return (
+    <p className="text-slate-600 leading-relaxed">
+      {parts.map((part, index) => index % 2 === 0 ? part : (
+        <mark key={index} className="bg-red-100 text-red-700 font-bold border-b-2 border-red-300 px-1">
+          {part}
+        </mark>
+      ))}
+    </p>
+  );
+}
 
 export default function App() {
   const [file, setFile] = useState(null);
@@ -17,6 +36,12 @@ export default function App() {
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
 
+  useEffect(() => {
+    return () => {
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+    };
+  }, [audioUrl]);
+
   const scrollToSection = (ref) => ref.current?.scrollIntoView({ behavior: "smooth" });
 
   const startRecording = async () => {
@@ -26,14 +51,17 @@ export default function App() {
       chunksRef.current = [];
       mediaRecorderRef.current.ondataavailable = (e) => chunksRef.current.push(e.data);
       mediaRecorderRef.current.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: "audio/wav" });
+        const type = mediaRecorderRef.current.mimeType || "audio/webm";
+        const extension = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
+        const blob = new Blob(chunksRef.current, { type });
         const url = URL.createObjectURL(blob);
         setAudioUrl(url);
-        setFile(new File([blob], "recording.wav", { type: "audio/wav" }));
+        setFile(new File([blob], `recording.${extension}`, { type }));
+        stream.getTracks().forEach((track) => track.stop());
       };
       mediaRecorderRef.current.start();
       setIsRecording(true);
-    } catch (err) {
+    } catch {
       alert("Microphone access denied. Please allow permission.");
     }
   };
@@ -71,16 +99,6 @@ export default function App() {
     }
   };
 
-  const HighlightedTranscript = ({ text, phrases }) => {
-    if (!phrases || phrases.length === 0) return <p className="text-slate-600 leading-relaxed">{text}</p>;
-    let highlightedHtml = text;
-    phrases.forEach(phrase => {
-      const regex = new RegExp(`(${phrase})`, "gi");
-      highlightedHtml = highlightedHtml.replace(regex, '<span class="bg-red-100 text-red-700 font-bold border-b-2 border-red-300 px-1">$1</span>');
-    });
-    return <p className="text-slate-600 leading-relaxed" dangerouslySetInnerHTML={{ __html: highlightedHtml }} />;
-  };
-
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-blue-200 selection:text-blue-900">
 
@@ -103,13 +121,13 @@ export default function App() {
 
       <main ref={demoRef} className="max-w-6xl mx-auto px-6 py-12">
         <div className="text-center mb-10 space-y-3">
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold uppercase tracking-wider border border-blue-100"
           >
             <Activity size={14} /> AI-Powered Fraud Protection
-          </motion.div>
+          </Motion.div>
           <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900 tracking-tight">
             <span className="text-slate-900">Silence the Scammers.</span> <br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">Protect the Conversation.</span>
@@ -144,7 +162,7 @@ export default function App() {
                 )}
 
                 {audioUrl && (
-                  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-6 pt-6 border-t border-slate-200">
+                  <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-6 pt-6 border-t border-slate-200">
                     <div className="bg-white p-3 rounded-xl border border-slate-200 mb-4">
                       <WavesurferPlayer height={40} waveColor="#3b82f6" progressColor="#1e40af" url={audioUrl} onReady={(ws) => ws.play()} />
                     </div>
@@ -152,7 +170,7 @@ export default function App() {
                       {loading ? <Activity className="animate-spin" /> : <ShieldCheck size={18} />}
                       {loading ? "Scanning..." : "Run Security Check"}
                     </button>
-                  </motion.div>
+                  </Motion.div>
                 )}
               </div>
             </div>
@@ -163,7 +181,7 @@ export default function App() {
             <AnimatePresence mode="wait">
               {result ? (
                 /* 1. RESULT STATE */
-                <motion.div
+                <Motion.div
                   key="result"
                   initial={{ opacity: 0, x: 20 }}
                   animate={{ opacity: 1, x: 0 }}
@@ -191,10 +209,10 @@ export default function App() {
                       <HighlightedTranscript text={result.transcript} phrases={result.highlight_phrases} />
                     </div>
                   </div>
-                </motion.div>
+                </Motion.div>
               ) : (
                 /* 2. SYSTEM READY STATE (Replaces Empty Black Box) */
-                <motion.div
+                <Motion.div
                   key="empty"
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
@@ -236,7 +254,7 @@ export default function App() {
                       <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-2xl -mr-10 -mt-10"></div>
                     </div>
                   </div>
-                </motion.div>
+                </Motion.div>
               )}
             </AnimatePresence>
           </div>
