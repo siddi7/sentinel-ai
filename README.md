@@ -83,6 +83,10 @@ Weighted multi-factor scoring based on:
 
 ## ⚙️ Installation & Local Setup
 
+The FastAPI source is missing from this checkout. You can build and run the UI
+from `frontend/`. Audio analysis requires a compatible local service with
+`POST /analyze` on port 8000.
+
 ### 1️⃣ Clone the Repository
 ```bash
 git clone https://github.com/siddi7/sentinel-ai.git
